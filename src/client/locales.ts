@@ -66,6 +66,8 @@ export const en = {
   hideNativeQuoteHint: 'Hide the Quote action in main and side chats.',
   showSideChatNote: 'Add a note before asking in side chat',
   showSideChatNoteHint: 'Turn off to add selected text directly to side chat and write your question there.',
+  hideSideSessions: 'Filter side chats from the session list',
+  hideSideSessionsHint: 'Off by default. When off, Sidenote never replaces the workspace session list, avoiding blank sidebars and conflicts with other sidebar plugins. On DSH 0.3 the official side chat service keeps side chats out of the left list by origin; turn this on only to apply the legacy local filter and old hidden IDs. Reload the page after changing this switch.',
   settingsSaving: 'Saving…',
   settingsLoading: 'Loading preferences…',
   settingsUnavailable: 'Preferences are unavailable. Reload the page to reconnect.',
@@ -204,6 +206,9 @@ export const en = {
   // chip
   chipOne: '1 annotation',
   chipMany: '{n} annotations',
+  perItemToggle: 'Answer each',
+  perItemToggleTitle: 'Ask the model to answer these annotations one by one; when off, quotes are context only. Alt+Enter turns it on for one send.',
+  perItemHint: 'This message carries {n} annotations; answer them one by one, numbered 1, 2, 3.',
   removeTitle: 'Remove annotation',
   removeAria: 'Remove annotation {n}',
 
@@ -307,6 +312,8 @@ export const zh: Record<CopyKey, string> = {
   hideNativeQuoteHint: '在主对话和侧边聊天中隐藏“引用”按钮。',
   showSideChatNote: '侧边提问前填写注解',
   showSideChatNoteHint: '关闭后，划选内容直接添加到侧边聊天，可在侧聊输入框中继续提问。',
+  hideSideSessions: '在会话列表过滤侧聊',
+  hideSideSessionsHint: '默认关闭：Sidenote 不替换工作区会话列表，避免侧栏空白及与其他侧栏插件冲突。DSH 0.3 下侧聊由官方侧聊服务按来源隐藏，不出现在左侧列表；开启此项只会启用旧版的本地过滤和旧隐藏记录。修改后需刷新页面生效。',
   settingsSaving: '正在保存…',
   settingsLoading: '正在加载偏好设置…',
   settingsUnavailable: '暂时无法读取设置，请刷新页面重新连接。',
@@ -486,6 +493,9 @@ export const zh: Record<CopyKey, string> = {
 
   chipOne: '1 条注释',
   chipMany: '{n} 条注释',
+  perItemToggle: '逐条回应',
+  perItemToggleTitle: '开启后要求模型按编号逐条回答这些批注；关闭时引用仅作上下文。Alt+Enter 可临时开启一次。',
+  perItemHint: '本消息含 {n} 条批注，请按 1、2、3 的编号逐条对应回应。',
   removeTitle: '移除注释',
   removeAria: '移除注释 {n}',
 

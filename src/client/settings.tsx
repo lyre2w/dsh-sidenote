@@ -42,6 +42,15 @@ function SidenoteSettings({ preferences }: { preferences: SidenotePreferences })
           disabled={state.status !== 'ready' || !state.writable || state.saving}
           onChange={show => { void preferences.setShowSideChatNote(show) }} />
       </div>
+      <div className={css.row} role="group" aria-labelledby={`${id}-hide-side-sessions-label`} aria-describedby={`${id}-hide-side-sessions-description`}>
+        <div className={css.copy}>
+          <span id={`${id}-hide-side-sessions-label`} className={css.label}>{t('hideSideSessions')}</span>
+          <p id={`${id}-hide-side-sessions-description`} className={css.hint}>{t('hideSideSessionsHint')}</p>
+        </div>
+        <Switch checked={state.hideSideSessions} label={t('hideSideSessions')} title={t('hideSideSessionsHint')}
+          disabled={state.status !== 'ready' || !state.writable || state.saving}
+          onChange={show => { void preferences.setHideSideSessions(show) }} />
+      </div>
       {state.saving && <p className={css.status} role="status">{t('settingsSaving')}</p>}
       {state.status === 'loading' && <p className={css.status} role="status">{t('settingsLoading')}</p>}
       {state.status === 'unavailable' && <p className={css.error} role="alert">{t('settingsUnavailable')}</p>}

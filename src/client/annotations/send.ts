@@ -8,6 +8,7 @@ import { prepareContextImages, type ContextImages } from '../host/attachments.ts
 import type { ReflowItem, ReflowStore } from '../reflow.ts'
 import { submissionExtrasOf, type SubmissionContext } from './submissionExtras.ts'
 import { t } from '../locales.ts'
+import { perItemRequested, resetPerItemOnce } from './perItem.ts'
 
 /** Main and side composers use this same native transaction and acceptance boundary. */
 export async function submitAnnotations(options: {
@@ -20,13 +21,15 @@ export async function submitAnnotations(options: {
   leadingBlocks?: readonly string[]
   contextImages?: ContextImages
   mode?: 'queue' | 'steer'
+  /** 请求逐条回应；仅当批注 ≥2 条时才会写入 guidance。 */
+  perItem?: boolean
   beforeSubmit?: () => void
   signal?: AbortSignal
 }): Promise<boolean> {
   const { ctx, store, sessionId, input, annotations } = options
   cancelInputRollback(input)
   const parts = [...(options.leadingBlocks ?? [])]
-  const context = buildProtocolBlock(annotations, options.reflows)
+  const context = buildProtocolBlock(annotations, options.reflows, { perItem: options.perItem ?? false })
   if (context) parts.push(context)
   // 拼块瞬间的编号；发送窗口内若发生删除重排，冻结仍沿用这里的编号。
   const wireNumbers = new Map(annotations.map(annotation => [annotation.id, annotation.number] as const))
@@ -112,7 +115,7 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
     // Context and body must share one host admission and delivery window.
     // An independent inject can run before a queued message or be repeated
     // when its acknowledgement arrives after the client timeout.
-    const accepted = await submitAnnotations({ ctx, store, sessionId, input, annotations: active, reflows, leadingBlocks: prefix ? [prefix.text] : [], contextImages: prefix?.images, mode, signal: prefix?.signal, beforeSubmit: () => {
+    const accepted = await submitAnnotations({ ctx, store, sessionId, input, annotations: active, reflows, perItem: perItemRequested(), leadingBlocks: prefix ? [prefix.text] : [], contextImages: prefix?.images, mode, signal: prefix?.signal, beforeSubmit: () => {
       if (prefix?.signal?.aborted) throw new Error('侧聊已关闭，正文已保留')
       if (!prefix?.target) return
       const current = originalInput.state.getSnapshot()
@@ -141,6 +144,8 @@ export async function submitControlledInput(ctx: Context, store: AnnotationStore
     store.setSubmission(handedOff ? sessionId : originalId, { pending: false, error: error instanceof Error ? error.message : String(error) })
     return false
   } finally {
+    // 一次性 Alt+Enter 只覆盖本次发送尝试（成功或失败都复位）；持久偏好不受影响。
+    resetPerItemOnce()
     if (originalId !== sessionId) store.setSubmission(originalId, { ...store.getSubmission(originalId), pending: false })
     store.setSubmission(sessionId, { ...store.getSubmission(sessionId), pending: false })
     // Candidate cleanup may outlive a retry; it must not overwrite that retry's state.

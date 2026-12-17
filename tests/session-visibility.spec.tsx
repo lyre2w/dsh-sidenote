@@ -5,21 +5,72 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Context, SessionListSnapshot } from '../src/client/host/contracts.ts'
 import { createSessionVisibility, sessionVisibilityOf, visibleSessionList } from '../src/client/host/sessionVisibility.ts'
 import { registerSessionListFilter } from '../src/client/host/sessionList.tsx'
+import { bindSidechat } from '../src/client/host/sidechat.ts'
 import { clearRootContext } from '../src/client/host/sidebar.ts'
 import { openSession } from '../src/client/host/navigation.ts'
 import { forkAndRegister, saveSideChatSession } from '../src/client/sidechat/lifecycle.ts'
 import { registerSideSessionVisibility } from '../src/client/sidechat/visibility.tsx'
 import { dropSideChatMeta, writeSideChatMeta } from '../src/client/sidechat/metaStore.ts'
 import { recordClosedSideChat } from '../src/client/sidechat/recentClosed.ts'
+import { createSidenotePreferences, type SidenoteConfigForm } from '../src/client/preferences.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 const roots: Root[] = []
-beforeEach(() => { localStorage.clear(); clearRootContext() })
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); clearRootContext() })
 afterEach(() => { for (const root of roots.splice(0)) act(() => root.unmount()); document.body.replaceChildren(); vi.restoreAllMocks(); clearRootContext() })
 const listOf = (...ids: string[]) => ({ ids, byId: Object.fromEntries(ids.map(id => [id, { title: id, blank: false }])), phase: 'ready' as const })
+const enabledVisibility = () => createSessionVisibility({ enabled: true })
+const KEY = 'dsh-sidenote:side-sessions:v1'
+
+type PreferenceSnapshot = ReturnType<SidenoteConfigForm['getSnapshot']>
+
+function preferenceFixture(initial: PreferenceSnapshot) {
+  const listeners = new Set<() => void>()
+  let state = initial
+  const form = {
+    getSnapshot: () => state,
+    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    set: vi.fn(async () => true),
+  } as unknown as SidenoteConfigForm
+  const preferences = createSidenotePreferences(form)
+  return {
+    form, preferences,
+    publish(next: PreferenceSnapshot) { state = next; for (const listener of [...listeners]) listener() },
+    dispose: () => preferences.dispose(),
+  }
+}
+
+const preferencesWith = (hideSideSessions: boolean) => preferenceFixture({
+  status: 'ready', value: { hideNativeQuote: true, hideSideSessions }, writable: true,
+})
+
+function visibilityHarness(options: { sidechat?: boolean } = {}) {
+  const cleanups: Array<() => void> = []
+  const list = listOf('parent')
+  const inject = vi.fn((_name: string, callback: () => () => void) => {
+    const dispose = callback()
+    cleanups.push(dispose)
+    return dispose
+  })
+  const register = vi.fn(() => () => {})
+  const entries = vi.fn(() => [])
+  const subscribe = vi.fn(() => () => {})
+  const ctx = {
+    get: () => undefined,
+    sessions: { list: { getSnapshot: () => list, subscribe: () => () => {} } },
+    workspaces: { unarchiveSession: async () => {} },
+    slots: { entries, subscribe, inject, register },
+    effect(fn: () => () => void) { cleanups.push(fn()) },
+  } as unknown as Context
+  if (options.sidechat === true) bindSidechat(ctx, {
+    fork: async () => ({ ok: true, value: { sessionId: 'child' } }),
+    archiveUnused: async () => ({ ok: true, value: { archived: false } }),
+  })
+  return { ctx, cleanups, inject, register, entries, subscribe }
+}
 
 it('hides new rows before the RPC resolves, keeps existing rows live, and reveals unrelated concurrent creations', () => {
-  const visibility = createSessionVisibility()
+  const visibility = enabledVisibility()
   const before = listOf('parent')
   const finish = visibility.begin(before)
   const during = listOf('parent', 'child', 'other')
@@ -35,7 +86,7 @@ it('hides new rows before the RPC resolves, keeps existing rows live, and reveal
 })
 
 it('keeps concurrent creation gates independent and releases a failed operation', () => {
-  const visibility = createSessionVisibility()
+  const visibility = enabledVisibility()
   const first = visibility.begin(listOf('parent'))
   const second = visibility.begin(listOf('parent'))
   first()
@@ -45,31 +96,43 @@ it('keeps concurrent creation gates independent and releases a failed operation'
 })
 
 it('keeps more than five children hidden after reload and ignores the former show preference', () => {
-  const visibility = createSessionVisibility()
+  const visibility = enabledVisibility()
   const children = Array.from({ length: 8 }, (_, index) => `child-${index}`)
   visibility.hide(...children)
-  const reloaded = createSessionVisibility()
+  const reloaded = enabledVisibility()
   const list = listOf('parent', ...children)
   expect(visibleSessionList(list, reloaded.getSnapshot()).ids).toEqual(['parent'])
   const off = reloaded.watch()
   localStorage.setItem('dsh-sidenote:side-sessions:v1', JSON.stringify({ ids: children, show: true }))
   window.dispatchEvent(new StorageEvent('storage', { key: 'dsh-sidenote:side-sessions:v1' }))
   expect(visibleSessionList(list, reloaded.getSnapshot()).ids).toEqual(['parent'])
-  expect(visibleSessionList(list, createSessionVisibility().getSnapshot()).ids).toEqual(['parent'])
-  expect(createSessionVisibility().getSnapshot().hidden.size).toBe(8)
+  expect(visibleSessionList(list, enabledVisibility().getSnapshot()).ids).toEqual(['parent'])
+  expect(enabledVisibility().getSnapshot().hidden.size).toBe(8)
   off()
 })
 
 it('retains in-memory hiding if storage is unavailable and passes unknown host shapes through', () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-  const visibility = createSessionVisibility()
+  const visibility = enabledVisibility()
   visibility.hide('child')
   expect(visibleSessionList(listOf('parent', 'child'), visibility.getSnapshot()).ids).toEqual(['parent'])
   const unknown = { renamedCatalog: ['child'] }
   expect(visibleSessionList(unknown, visibility.getSnapshot())).toBe(unknown)
 })
 
-function mountedWorkspace(children: Record<string, unknown> = { 'sidebar.workspaces.directoryFlow': {} }) {
+it('writes no hidden identities or pending gates while the list filter is off', () => {
+  const visibility = createSessionVisibility()
+  const finish = visibility.begin(listOf('parent'))
+  visibility.hide('child')
+  expect(visibility.getSnapshot().hidden.size).toBe(0)
+  expect(visibility.getSnapshot().pending).toHaveLength(0)
+  expect(visibleSessionList(listOf('parent', 'child', 'other'), visibility.getSnapshot()).ids).toEqual(['parent', 'child', 'other'])
+  expect(localStorage.getItem(KEY)).toBeNull()
+  finish()
+})
+
+function mountedWorkspace(options: { children?: Record<string, unknown>; enabled?: boolean } = {}) {
+  const { children = { 'sidebar.workspaces.directoryFlow': {} }, enabled = true } = options
   const listeners = new Set<() => void>()
   const disposers: Array<() => void> = []
   const callbacks = new Set<() => void>()
@@ -97,6 +160,7 @@ function mountedWorkspace(children: Record<string, unknown> = { 'sidebar.workspa
     workspaces: { unarchiveSession: vi.fn() },
   } as unknown as Context
   const visibility = sessionVisibilityOf(ctx)
+  if (enabled) visibility.enable()
   registerSessionListFilter(ctx, visibility)
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host); roots.push(root)
@@ -174,6 +238,22 @@ it('failed fork releases its gate without hiding another newly created regular s
   env.dispose()
 })
 
+it('leaves legacy side-chat forks visible while the list filter is off', async () => {
+  const env = mountedWorkspace({ enabled: false })
+  env.ctx.sessions.binding = vi.fn(() => ({ session: { getSnapshot: () => ({ running: false, nodes: [] }) } })) as never
+  env.ctx.sessions.fork = vi.fn(async () => 'child')
+  writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', number: 1, createdAt: 1 })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await act(async () => { await forkAndRegister(env.ctx, 'parent', 'tab') })
+  act(() => env.publish(listOf('parent', 'child')))
+  expect(env.rows()).toEqual(['parent', 'child'])
+  expect(env.visibility.enabled).toBe(false)
+  expect(env.visibility.getSnapshot().hidden.has('child')).toBe(false)
+  expect(env.visibility.getSnapshot().pending).toHaveLength(0)
+  expect(localStorage.getItem(KEY)).toBeNull()
+  env.dispose()
+})
+
 it('migrates live and closed identities before tab cleanup without depending on the recent menu cap', () => {
   const cleanups: Array<() => void> = []
   const ctx = {
@@ -182,11 +262,114 @@ it('migrates live and closed identities before tab cleanup without depending on 
   } as unknown as Context
   writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', childId: 'live', number: 1, createdAt: 1 })
   recordClosedSideChat('parent', { childId: 'closed', parentSessionId: 'parent', title: 'Side', closedAt: 1 })
-  registerSideSessionVisibility(ctx)
+  const pref = preferencesWith(true)
+  registerSideSessionVisibility(ctx, pref.preferences)
   dropSideChatMeta('parent', 'tab')
   for (let index = 0; index < 8; index++) recordClosedSideChat('parent', { childId: `later-${index}`, parentSessionId: 'parent', title: 'Side', closedAt: index + 2 })
-  expect(createSessionVisibility().getSnapshot().hidden).toEqual(new Set(['live', 'closed']))
+  expect(enabledVisibility().getSnapshot().hidden).toEqual(new Set(['live', 'closed']))
   for (const off of cleanups) off()
+  pref.dispose()
+})
+
+it('keeps the list filter off by default, clears old hiding, and migrates nothing', () => {
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['stale'] }))
+  writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', childId: 'live', number: 1, createdAt: 1 })
+  recordClosedSideChat('parent', { childId: 'closed', parentSessionId: 'parent', title: 'Side', closedAt: 1 })
+  const env = visibilityHarness()
+  const existing = sessionVisibilityOf(env.ctx)
+  existing.enable()
+  existing.hide('another')
+  const pref = preferencesWith(false)
+  registerSideSessionVisibility(env.ctx, pref.preferences)
+  expect(env.inject).not.toHaveBeenCalled()
+  expect(env.register).not.toHaveBeenCalled()
+  expect(env.entries).not.toHaveBeenCalled()
+  expect(localStorage.getItem(KEY)).toBeNull()
+  expect(existing.enabled).toBe(false)
+  expect(existing.getSnapshot().hidden.size).toBe(0)
+  expect(existing.getSnapshot().pending).toHaveLength(0)
+  expect(sessionVisibilityOf(env.ctx).getSnapshot().hidden.size).toBe(0)
+  for (const off of env.cleanups) off()
+  pref.dispose()
+})
+
+it('waits for the async preference, treats unavailable as off, and decides only once', () => {
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['stale'] }))
+  writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', childId: 'live', number: 1, createdAt: 1 })
+  const env = visibilityHarness()
+  const pref = preferenceFixture({ status: 'loading', value: undefined, writable: false })
+  registerSideSessionVisibility(env.ctx, pref.preferences)
+  expect(env.inject).not.toHaveBeenCalled()
+  expect(env.register).not.toHaveBeenCalled()
+  expect(localStorage.getItem(KEY)).not.toBeNull()
+  pref.publish({ status: 'unavailable', value: undefined, writable: false })
+  expect(env.inject).not.toHaveBeenCalled()
+  expect(env.register).not.toHaveBeenCalled()
+  expect(localStorage.getItem(KEY)).toBeNull()
+  expect(sessionVisibilityOf(env.ctx).getSnapshot().hidden.size).toBe(0)
+  pref.publish({ status: 'ready', value: { hideNativeQuote: true, hideSideSessions: true }, writable: true })
+  expect(env.inject).not.toHaveBeenCalled()
+  expect(sessionVisibilityOf(env.ctx).enabled).toBe(false)
+  for (const off of env.cleanups) off()
+  pref.dispose()
+})
+
+it('stops waiting for preferences when the plugin is disposed', () => {
+  const env = visibilityHarness()
+  const pref = preferenceFixture({ status: 'loading', value: undefined, writable: false })
+  registerSideSessionVisibility(env.ctx, pref.preferences)
+  for (const off of env.cleanups.splice(0)) off()
+  pref.publish({ status: 'ready', value: { hideNativeQuote: true, hideSideSessions: true }, writable: true })
+  expect(env.inject).not.toHaveBeenCalled()
+  expect(env.register).not.toHaveBeenCalled()
+  pref.dispose()
+})
+
+it('migrates legacy live and closed children, watches storage, and registers the filter when enabled', () => {
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['stale'] }))
+  writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', childId: 'live', number: 1, createdAt: 1 })
+  recordClosedSideChat('parent', { childId: 'closed', parentSessionId: 'parent', title: 'Side', closedAt: 1 })
+  const env = visibilityHarness()
+  const pref = preferencesWith(true)
+  registerSideSessionVisibility(env.ctx, pref.preferences)
+  expect(env.inject).toHaveBeenCalledWith('sidebar.workspaces', expect.any(Function))
+  expect(env.register).toHaveBeenCalled()
+  const visibility = sessionVisibilityOf(env.ctx)
+  expect(visibility.enabled).toBe(true)
+  expect(visibility.getSnapshot().hidden).toEqual(new Set(['stale', 'live', 'closed']))
+  expect(JSON.parse(localStorage.getItem(KEY) ?? '{}').ids.sort()).toEqual(['closed', 'live', 'stale'])
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['remote'] }))
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
+  expect(visibility.getSnapshot().hidden).toEqual(new Set(['remote']))
+  for (const off of env.cleanups.splice(0)) off()
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['after-cleanup'] }))
+  window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
+  expect(visibility.getSnapshot().hidden).toEqual(new Set(['remote']))
+  pref.dispose()
+})
+
+it('leaves native sessions to the host unless local hidden ids already exist', () => {
+  writeSideChatMeta({ tabId: 'tab', sessionId: 'parent', childId: 'live', number: 1, createdAt: 1 })
+  const empty = visibilityHarness({ sidechat: true })
+  const pref = preferencesWith(true)
+  registerSideSessionVisibility(empty.ctx, pref.preferences)
+  expect(empty.inject).not.toHaveBeenCalled()
+  expect(empty.register).not.toHaveBeenCalled()
+  expect(sessionVisibilityOf(empty.ctx).getSnapshot().hidden.size).toBe(0)
+  expect(sessionVisibilityOf(empty.ctx).enabled).toBe(false)
+  for (const off of empty.cleanups) off()
+  pref.dispose()
+
+  localStorage.setItem(KEY, JSON.stringify({ ids: ['old'] }))
+  const seeded = visibilityHarness({ sidechat: true })
+  const seededPref = preferencesWith(true)
+  registerSideSessionVisibility(seeded.ctx, seededPref.preferences)
+  expect(seeded.inject).toHaveBeenCalledWith('sidebar.workspaces', expect.any(Function))
+  const visibility = sessionVisibilityOf(seeded.ctx)
+  expect(visibility.enabled).toBe(true)
+  expect(visibility.getSnapshot().hidden).toEqual(new Set(['old']))
+  for (const off of seeded.cleanups) off()
+  seededPref.dispose()
 })
 
 it('uses the available host navigator and closes the source tab before opening the saved copy', async () => {

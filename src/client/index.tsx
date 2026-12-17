@@ -27,14 +27,6 @@ export function apply(ctx: Context): void {
   // 跟随 DSH 通用设置里的语言（locale.preference，Host-backed，实时切换）。
   attachLocale(ctx.locale as LocaleServiceLike | undefined)
   registerCompatibilityStatus(ctx)
-  registerSideSessionVisibility(ctx)
-  // 撤掉旧页面 meta 的活身份，避免把孤键当仍存活的 tab。宿主真的恢复
-  // tab 时，由其 navigation revision 与挂载记录认领原 child。
-  sweepOrphanedSideChatMeta()
-  // 回流 store 两个模块共享：sidechat 生产（回流按钮），annotate 消费
-  // （chip + 发送拦截器序列化）。
-  const reflow = createReflowStore()
-  const annotations = createAnnotationStore()
   const forms = ctx.get('configForms') as {
     get(namespace: 'side-chat'): SidenoteConfigForm & ReplyDefaultsForm<{ finalRepliesDefaultAttempted?: boolean }>
     get(namespace: 'ui-chat'): ReplyDefaultsForm<{ foldedReplies: 'all' | 'final' }>
@@ -43,6 +35,15 @@ export function apply(ctx: Context): void {
   const form = forms.get('side-chat')
   const preferences = createSidenotePreferences(form)
   ctx.effect(() => () => { preferences.dispose() }, 'dsh-sidenote: preferences')
+  // 可见性过滤默认关闭：等偏好异步加载完成后再做一次性决定。
+  registerSideSessionVisibility(ctx, preferences)
+  // 撤掉旧页面 meta 的活身份，避免把孤键当仍存活的 tab。宿主真的恢复
+  // tab 时，由其 navigation revision 与挂载记录认领原 child。
+  sweepOrphanedSideChatMeta()
+  // 回流 store 两个模块共享：sidechat 生产（回流按钮），annotate 消费
+  // （chip + 发送拦截器序列化）。
+  const reflow = createReflowStore()
+  const annotations = createAnnotationStore()
   ctx.effect(() => initializeFinalReplies(form, forms.get('ui-chat')), 'dsh-sidenote: final replies default')
   registerSidenoteSettings(ctx, preferences)
   registerSideChat(ctx, reflow, annotations, preferences)

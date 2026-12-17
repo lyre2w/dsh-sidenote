@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidenote",
-  "version": "0.8.13",
+  "version": "0.8.13-lyre.1",
   "description": "Follow the tangent. Keep the thread. Annotate, explore on the side, and bring answers back to DeepSeek Harness. / 思路可以分岔，主线始终向前。划选注释、侧边追问，再把结论带回正在推进的任务。",
   "icon": "docs/assets/logo.svg",
   "type": "module",
@@ -55,7 +55,8 @@
     "cordis.patch.yml",
     "docs/assets/logo.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "FORK-NOTES.md"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsdown",

@@ -11,6 +11,7 @@ import type { ReflowStore } from '../reflow.ts'
 import { t } from '../locales.ts'
 import { useLocaleTick } from '../locale-tick.ts'
 import { AnnotationBoundary } from './boundary.tsx'
+import { armPerItemOnce, perItemPreferred, setPerItemPreferred } from './perItem.ts'
 import css from './annotations.module.css'
 
 type Kind = 'annotations' | 'documents' | 'reflows'
@@ -50,6 +51,7 @@ function ContextChips({ ctx, store, reflow, sessionId }: { ctx: Context; store: 
   const capabilities = useSyncExternalStore(diagnostics.subscribe, diagnostics.getSnapshot)
   const [open, setOpen] = useState<{ kind: Kind; pinned: boolean } | null>(null)
   const [position, setPosition] = useState<CSSProperties>({ visibility: 'hidden' })
+  const [perItem, setPerItem] = useState(perItemPreferred)
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -65,6 +67,14 @@ function ContextChips({ ctx, store, reflow, sessionId }: { ctx: Context; store: 
   const label = (kind: Kind) => kind === 'documents' ? t('documentChip', { n: documents.length }) : kind === 'annotations' ? t(active.length === 1 ? 'chipOne' : 'chipMany', { n: active.length }) : t(reflows.length === 1 ? 'reflowChipOne' : 'reflowChipMany', { n: reflows.length })
 
   useEffect(() => { setOpen(null); return clearTimer }, [sessionId])
+  useEffect(() => {
+    // 捕获阶段只记录一次性覆盖，不 preventDefault/stopPropagation，宿主仍按原路径发送。
+    const onAltEnter = (event: KeyboardEvent) => {
+      if (event.altKey && event.key === 'Enter' && active.length > 1) armPerItemOnce()
+    }
+    document.addEventListener('keydown', onAltEnter, true)
+    return () => document.removeEventListener('keydown', onAltEnter, true)
+  }, [active.length])
   useEffect(() => {
     if (!submission.pending && submission.error === t('inputUnavailable') && resolveInput(ctx, sessionId)) store.setSubmission(sessionId, { pending: false })
   }, [capabilities, sessionId])
@@ -119,6 +129,11 @@ function ContextChips({ ctx, store, reflow, sessionId }: { ctx: Context; store: 
   </span>
   if (!allActive.length && !reflows.length && !submission.error) return null
   return <div ref={root} className={css.chipWrap} data-sidenote-context-dock data-sidenote-annotation-ui>
+    {active.length > 1 && <span className={css.chip}><button type="button" className={css.chipMain} aria-pressed={perItem} title={t('perItemToggleTitle')} onClick={() => {
+      const next = !perItem
+      setPerItem(next)
+      setPerItemPreferred(next)
+    }}>{perItem ? `${t('perItemToggle')} ✓` : t('perItemToggle')}</button></span>}
     {active.length > 0 && chip('annotations')}{documents.length > 0 && chip('documents')}{reflows.length > 0 && chip('reflows')}
     {store.getStorageStatus(sessionId) === 'memory' && <span className={css.storageNotice} role="status">{t('annotationStorageMemory')}</span>}
     {submission.error && <span className={css.storageNotice} role="alert">{submission.error}</span>}

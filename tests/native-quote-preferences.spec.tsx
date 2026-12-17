@@ -23,7 +23,7 @@ function preferenceFixture(initial?: ReturnType<SidenoteConfigForm['getSnapshot'
   const form = {
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
-    set: vi.fn(async (field: 'hideNativeQuote' | 'showSideChatNote' | 'showHeaderButton', value: boolean) => {
+    set: vi.fn(async (field: 'hideNativeQuote' | 'showSideChatNote' | 'showHeaderButton' | 'hideSideSessions', value: boolean) => {
       state = { ...state, value: { hideNativeQuote: false, ...state.value, [field]: value } }
       for (const listener of listeners) listener()
       return true
@@ -107,6 +107,21 @@ describe('native quotation preferences', () => {
     expect(preferences.getSnapshot()).toMatchObject({ showSideChatNote: true, failed: false })
   })
 
+  it('defaults to keeping the session-list filter off and saves the opt-in independently', async () => {
+    expect(Config({}).hideSideSessions.get()).toBe(false)
+    expect(Config({ hideSideSessions: true }).hideSideSessions.get()).toBe(true)
+    const { form, preferences } = preferenceFixture()
+    expect(preferences.getSnapshot().hideSideSessions).toBe(false)
+    await preferences.setHideSideSessions(true)
+    expect(form.set).toHaveBeenCalledWith('hideSideSessions', true)
+    expect(preferences.getSnapshot()).toMatchObject({ hideSideSessions: true, failed: false })
+    form.set.mockResolvedValueOnce(false)
+    await preferences.setHideSideSessions(false)
+    expect(preferences.getSnapshot()).toMatchObject({ hideSideSessions: true, failed: true })
+    await preferences.setHideSideSessions(false)
+    expect(preferences.getSnapshot()).toMatchObject({ hideSideSessions: false, failed: false })
+  })
+
   it('hides native quotes by default while honoring an explicit opt-out', () => {
     expect(Config({}).hideNativeQuote.get()).toBe(true)
     expect(Config({ hideNativeQuote: false }).hideNativeQuote.get()).toBe(false)
@@ -130,12 +145,13 @@ describe('native quotation preferences', () => {
     expect(preferences.getSnapshot().hidden).toBe(false)
   })
 
-  it('does not admit a write from either switch while a preference is saving', async () => {
+  it('does not admit a write from any switch while a preference is saving', async () => {
     const { form, preferences } = preferenceFixture()
     let finish!: (accepted: boolean) => void
     form.set.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     const writing = preferences.setHidden(true)
     await preferences.setHidden(false)
+    await preferences.setHideSideSessions(true)
     await preferences.setShowSideChatNote(false)
     await preferences.setShowHeaderButton(false)
     expect(form.set).toHaveBeenCalledTimes(1)

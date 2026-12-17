@@ -52,11 +52,16 @@ export function SideChatPanel(props: TabComponentProps & { signal?: AbortSignal;
     if (childId === undefined) return
     const acquired = retainSession(ctx, childId)
     setRetained(acquired && { ctx, childId, reference: acquired, binding: acquired.binding })
-    unarchiveSideSession(ctx, childId)
     let active = true
     void acquired?.ready.catch((error: unknown) => { if (active) setForkError(String(error)) })
     return () => { active = false; acquired?.release() }
   }, [ctx, childId])
+  // Restored background tabs must not resurrect archived side chats; heal only
+  // once the user actually sees this tab.
+  useEffect(() => {
+    if (visible !== true || childId === undefined) return
+    unarchiveSideSession(ctx, childId)
+  }, [ctx, childId, visible])
   const list = useSyncExternalStore(useCallback(notify => ctx.sessions.list.subscribe(notify), [ctx]), () => ctx.sessions.list.getSnapshot())
   const binding = childId === undefined ? undefined : ctx.sessions.binding(childId)
   const session = binding?.session
