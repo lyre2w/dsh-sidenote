@@ -1,4 +1,4 @@
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
+import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ComponentType } from 'react'
 
 interface IconProps {

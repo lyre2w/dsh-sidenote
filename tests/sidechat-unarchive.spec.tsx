@@ -7,6 +7,7 @@ import { SideChatPanel } from '../src/client/sidechat/SideChatPanel.tsx'
 import { createAnnotationStore } from '../src/client/annotations/model.ts'
 import { createReflowStore } from '../src/client/reflow.ts'
 import { clearRootContext } from '../src/client/host/sidebar.ts'
+import { bindSidechat, sidechatOf } from '../src/client/host/sidechat.ts'
 
 const { accept } = vi.hoisted(() => ({ accept: vi.fn() }))
 vi.mock('../src/client/sidechat/useMainContext.ts', () => ({ useMainContext: () => ({
@@ -22,7 +23,7 @@ afterEach(() => {
   localStorage.clear(); sessionStorage.clear(); clearRootContext(); vi.restoreAllMocks()
 })
 
-it('unarchives a side chat only when its tab is visible', async () => {
+it.each([false, true])('unarchives a side chat only when its tab is visible (native service=%s)', async native => {
   const snapshot = { running: false, nodes: [] }
   const session = { getSnapshot: () => snapshot, subscribe: () => () => {} } as unknown as SessionFace
   const binding = { session }
@@ -37,6 +38,8 @@ it('unarchives a side chat only when its tab is visible', async () => {
     },
     workspaces: { unarchiveSession },
   } as unknown as Context
+  const unbind = native ? bindSidechat(ctx, { fork: vi.fn(), archiveUnused: vi.fn() }) : () => {}
+  expect(sidechatOf(ctx) !== undefined).toBe(native)
   const meta = { sessionId: 'parent', parentSessionId: 'parent', tabId: 'tab', childId: 'child', boundarySeq: 0, number: 1, createdAt: 1 }
   const annotations = createAnnotationStore(Date.now, null)
   const reflow = createReflowStore()
@@ -46,13 +49,14 @@ it('unarchives a side chat only when its tab is visible', async () => {
     ctx, scope: { sessionId: 'parent' }, tab: { id: 'tab', type: 'side', title: 'Side', meta }, visible,
     closeSource: () => {}, annotations, reflow, renderConversation: () => null,
   } as never))
-
-  await act(async () => { render(false) })
-  expect(unarchiveSession).not.toHaveBeenCalled()
-  await act(async () => { render(true) })
-  expect(unarchiveSession).toHaveBeenCalledWith('child')
-  unarchiveSession.mockClear()
-  await act(async () => { render(false) })
-  await act(async () => { render(true) })
-  expect(unarchiveSession).toHaveBeenCalledTimes(1)
+  try {
+    await act(async () => { render(false) })
+    expect(unarchiveSession).not.toHaveBeenCalled()
+    await act(async () => { render(true) })
+    expect(unarchiveSession).toHaveBeenCalledWith('child')
+    unarchiveSession.mockClear()
+    await act(async () => { render(false) })
+    await act(async () => { render(true) })
+    expect(unarchiveSession).toHaveBeenCalledTimes(1)
+  } finally { unbind() }
 })

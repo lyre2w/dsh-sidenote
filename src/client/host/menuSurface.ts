@@ -1,4 +1,4 @@
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
+import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ComponentProps, ComponentType, ComponentPropsWithRef } from 'react'
 
 /** The supported 0.2.2 hosts expose MenuSurface; the older development types do not. */

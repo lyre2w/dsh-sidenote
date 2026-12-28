@@ -32,11 +32,11 @@ The right sidebar can keep multiple side-chat tabs, each with independent histor
 
 Side chats stay out of the sidebar list and search results from creation, without briefly flashing into the list. Closing tabs or reloading does not put registered side chats back in the list. Saving as a regular session creates a visible copy.
 
-Hidden side chats remain runnable. Reopen them from the recently closed entries in `/side`; use **Save as session** to keep a visible copy in the list. This does not recover deleted sessions or undo existing legacy archives. Historical 0.6.5 Releases retain their archive-based behavior; see the [compatibility policy](compatibility_EN.md).
+Hidden side chats remain runnable. Reopen them from the recently closed entries in `/side`; use **Save as session** to keep a visible copy in the list. This does not recover deleted sessions. If a side-chat child session is archived, only actually viewing its visible tab idempotently unarchives it and restores its display; hidden or background tabs do not trigger it. Historical 0.6.5 Releases retain their archive-based behavior; see the [compatibility policy](compatibility_EN.md).
 
 ## Select and annotate
 
-On DSH 0.3.x, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
+On DSH 0.4.x, the Sidenote toolbar offers **Quote**, **Add to conversation**, and **Ask in side chat** in the main conversation. Quote inserts a native quote block into the source conversation's composer, where you can add your question. Add to conversation opens the annotation editor so you can write notes for individual passages and send them together. Main and side chats share the same toolbar, annotation editor, and previews.
 
 1. Select text in a completed assistant progress reply or final answer, including several reply bodies in the same turn.
 2. Choose to add it to the main conversation or ask in a side chat, then write a note.
@@ -110,7 +110,7 @@ Open DSH settings and select **Sidenote** in the left navigation. **Hide native 
 
 **Show the Side button in the header** is enabled by default. Turn it off to hide the header button. You can still open side chat from the right sidebar, `/side`, or a text selection. Changes take effect after saving and survive reloads and restarts. Existing configurations without this field default to enabled. For a handwritten host profile configuration, set `showHeaderButton: false` under `config` on the `id: side-chat` entry.
 
-**Filter side chats from the session list** is off by default. Sidenote leaves the workspace session-list component untouched and does not apply the legacy local hide filter; hidden IDs left by older versions are cleared, so Sidenote cannot blank the sidebar or conflict with other sidebar plugins such as QA workbench. On DSH 0.3 the official side chat service still hides side chats from the left session list by origin and lists them in the source session's side-chat section; only a saved copy enters the regular list. Turn this switch on and reload the page to restore the legacy local filter: side chats registered in the browser-local list are hidden (native DSH 0.3 side chats remain hidden by the official service). For a handwritten host profile configuration, set `hideSideSessions: true` under `config` on the `id: side-chat` entry.
+**Filter side chats from the session list** is off by default. Sidenote leaves the workspace session-list component untouched and does not apply the legacy local hide filter; hidden IDs left by older versions are cleared, so Sidenote cannot blank the sidebar or conflict with other sidebar plugins such as QA workbench. On DSH 0.4 the host still hides side chats from the left session list by origin; only a saved copy enters the regular list. Turn this switch on and reload the page to restore the legacy local filter: side chats registered in the browser-local list are hidden (native DSH 0.4 side chats remain hidden by the host). For a handwritten host profile configuration, set `hideSideSessions: true` under `config` on the `id: side-chat` entry.
 
 ## Installation and troubleshooting
 

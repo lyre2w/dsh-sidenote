@@ -1,6 +1,6 @@
 /** Side-chat lifecycle and product extensions around the shared Conversation. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context, SessionBinding, SessionReference, TabComponentProps } from '../host/contracts.ts'
 import { focusMainComposer, focusSideComposer } from '../host/dom.ts'
 import { activeNativeTabOf } from '../host/tabs.ts'

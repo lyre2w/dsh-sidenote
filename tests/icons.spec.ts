@@ -1,17 +1,20 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import * as icons from '../src/client/host/icons.ts'
 import { resolveIcon } from '../src/client/host/icons.ts'
 
+const require = createRequire(import.meta.url)
 const Modern = () => null
 const Legacy = () => null
 
 describe('resolveIcon', () => {
-  it('优先选择 0.1.7 的 weight 命名导出', () => {
+  it('优先选择 weight 命名导出', () => {
     expect(resolveIcon({ Modern, Legacy }, 'Modern', 'Legacy')).toBe(Modern)
   })
 
-  it('在旧宿主回退到 size 命名导出', () => {
+  it('在缺少 weight 导出时回退到 legacy 名称', () => {
     expect(resolveIcon({ Legacy }, 'Modern', 'Legacy')).toBe(Legacy)
   })
 
@@ -19,10 +22,18 @@ describe('resolveIcon', () => {
     expect(resolveIcon({}, 'Modern', 'Legacy')).toBeTypeOf('function')
   })
 
-  it('24 个映射均命中 0.1.5 primitives 的同名旧导出', () => {
+  it('24 个映射都指向 0.4 primitives 的 Regular 图标导出', () => {
     const mapped = Object.entries(icons).filter(([name]) => name.startsWith('Icon'))
-    const legacy = primitives as unknown as Readonly<Record<string, unknown>>
     expect(mapped).toHaveLength(24)
-    for (const [name, component] of mapped) expect(component).toBe(legacy[name])
+    for (const [, component] of mapped) expect(component).toBeTypeOf('function')
+
+    const pkgDir = dirname(require.resolve('@deepseek-ai/dsh-client-ui-primitives/package.json'))
+    const declarations = readFileSync(join(pkgDir, 'lib/types/client/icons/index.d.ts'), 'utf8')
+    const source = readFileSync(join(process.cwd(), 'src/client/host/icons.ts'), 'utf8')
+    const modernNames = [...source.matchAll(/icon\('([^']+)',/g)].map(match => match[1]!)
+    expect(modernNames).toHaveLength(24)
+    for (const name of modernNames) {
+      expect(declarations).toContain(`export declare const ${name}:`)
+    }
   })
 })

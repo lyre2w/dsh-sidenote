@@ -1,11 +1,11 @@
 import { createContext, createElement, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { Context, SessionReference } from '../host/contracts.ts'
 import { transcriptOf, type ChatMessage } from '../chat/transcript.ts'
-import { completedReplySeqsOf, type ChatReplySnapshot } from '../host/chat.ts'
+import { completedReplySeqsOf, legacyChatOf, type ChatReplySnapshot } from '../host/chat.ts'
 import { IconCheckOutline16 } from '../host/icons.ts'
 import { InheritedContext, type InheritedContextData } from './InheritedContext.tsx'
 import { SavedConversation, HistoryView, type ViewProps } from './SavedConversation.tsx'
-import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { pairQuestions } from './model.ts'
 import type { ReflowStore } from '../reflow.ts'
 import { t } from '../locales.ts'
@@ -70,9 +70,10 @@ interface ActionProps { messageId: string; useChat<T>(select: (state: ChatReplyS
 function ReflowAction(props: ActionProps) {
   const side = useContext(SideContext)
   const state = props.useChat(state => state)
-  const node = state.legacy?.nodes.find(node => (node as { messageId?: string }).messageId === props.messageId) as { seq: number } | undefined
-  if (side === null || !node || !completedReplySeqsOf(state).includes(node.seq)) return null
-  return <ReplyAction side={side} messages={transcriptOf(state.legacy ?? null)} seq={node.seq} />
+  const legacy = legacyChatOf(state)
+  const node = legacy?.nodes.find(node => (node as { messageId?: string }).messageId === props.messageId) as { seq: number } | undefined
+  if (side === null || !legacy || !node || !completedReplySeqsOf(state).includes(node.seq)) return null
+  return <ReplyAction side={side} messages={transcriptOf(legacy)} seq={node.seq} />
 }
 function ReplyAction({ side, messages, seq }: { side: SideConversation; messages: ChatMessage[]; seq: number }) {
   useSyncExternalStore(side.reflow.subscribe, side.reflow.getSnapshot)

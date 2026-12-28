@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Toast } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Toast } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../host/contracts.ts'
 
 // 极简事件总线：show(text) → 订阅者刷新；Toast onDone → 清空。

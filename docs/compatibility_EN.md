@@ -2,18 +2,19 @@
 
 [中文](compatibility.md) · English
 
-Installation follows the host minor series. DSH and our discovery checks include prereleases in `>=0.3.0-0 <0.4.0-0`.
+This branch follows the host minor series. DSH and our discovery checks include prereleases in `>=0.4.0-0 <0.5.0-0`.
 
 | Installable | Full Web validation | Basic checks |
 |---|---|---|
-| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
+| 0.4.x | 0.4.0-rc.1 (this fork's smoke) | 0.4.0-rc.1 (this fork's smoke) |
 
-Basic checks cover installation, forking, reflow and recovery in another browser. Desktop checks exercise the native flow and dedicated status service on the official macOS arm64 0.3.0-rc.1 build. Windows, Linux and community builds remain unverified.
+This fork completed real-host Web smoke on DSH 0.4.0-rc.1 under Windows covering install, side chats, annotations/reflow, per-annotation replies, restart recovery and visible-tab unarchive; see [FORK-NOTES.md](../FORK-NOTES.md). macOS Desktop, Linux and community builds remain unverified on 0.4; upstream's 0.3.0-rc.1 Desktop/basic evidence stays with that historical release.
 
-DSH 0.3 requires Node.js `^24.22.3 || >=26.13.1`. Version 0.2.3-alpha.4 remains unsupported. Upgrade to 0.3.x or use an older combination below.
+DSH 0.4 requires Node.js `^24.22.3 || >=26.13.1`. Version 0.2.3-alpha.4 and 0.3.x are outside this branch's window. Upgrade to 0.4.x or use an older combination below.
 
 | Retired host | Installation to retain |
 |---|---|
+| DSH 0.3.x | Pin upstream dsh-sidenote 0.8.13, or this fork's v0.8.13-lyre.1 |
 | DSH 0.2.2 (from rc.1) | Pin dsh-sidenote 0.8.12 |
 | DSH 0.2.1 (from rc.2) | Pin dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | Pin dsh-sidenote 0.7.6 |
@@ -31,8 +32,8 @@ Sidenote keeps its selection, side chat and reflow controls. It loads the offici
 
 ```bash
 pnpm build && pnpm pack
-DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
-DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
+DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount --smoke
 ```
 
 Tests install, remove and reinstall via the CLI in an isolated profile. The official side chat installs first by default. Set `last` for the reverse order and `DSH_E2E_BROWSER_CHANNEL=msedge` for Edge.
@@ -67,7 +68,7 @@ Side chats currently embed the native chat view. The main session page's Traject
 
 Integration seams live in `src/client/host/`. Decorating the shared chat View and keyed message registry entries preserves the native renderer. History filtering, quote anchors, progress snapshots and workspace-list hiding rely on runtime slot seams covered by the fixed matrix, rather than a promised permanent hiding API. Unknown shapes retain the native interface without guessing message sources or recipients.
 
-Multiple side chats use independent native tabs with retained visited bodies. Switching tabs does not close them; child identities, drafts, inheritance boundaries, and reflow sources remain separate. Reopening an already open child focuses it without forking again. Side chats stay hidden. Their browser/address-local identity outlives tabs and the searchable closed history, including manually removed recovery records; active native sessions are not archived. Saving produces a visible copy of completed history and is blocked while running, submitting, queued, or holding unsent text, attachments or annotations. Send or clear unsent content first so saving cannot close the source while leaving that content out of the copy. General settings offer no visibility toggle, and the former show preference is ignored. Deleted sessions are not restored and historical archives are not undone.
+Multiple side chats use independent native tabs with retained visited bodies. Switching tabs does not close them; child identities, drafts, inheritance boundaries, and reflow sources remain separate. Reopening an already open child focuses it without forking again. Side chats stay hidden. Their browser/address-local identity outlives tabs and the searchable closed history, including manually removed recovery records; active native sessions are not archived. Saving produces a visible copy of completed history and is blocked while running, submitting, queued, or holding unsent text, attachments or annotations. Send or clear unsent content first so saving cannot close the source while leaving that content out of the copy. General settings offer no visibility toggle, and the former show preference is ignored. Deleted sessions are not restored. When the user opens a visible side-chat tab, this fork idempotently unarchives that child session and restores its display; hidden or background tabs do not trigger it.
 
 ## Diagnostics
 

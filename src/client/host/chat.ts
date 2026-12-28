@@ -193,6 +193,151 @@ export function completedReplySeqsOf(state: ChatReplySnapshot): number[] {
   return result
 }
 
+type LooseRecord = Record<string, unknown>
+function recordOf(value: unknown): LooseRecord | undefined {
+  return typeof value === 'object' && value !== null ? value as LooseRecord : undefined
+}
+
+/** 0.4 ChatSnapshot keeps render nodes behind keyed readers instead of a
+ * `legacy.nodes` array. Flatten only the shapes this plugin's read models
+ * consume, preserving old fields for the transcript/context projection. */
+function modernChatNodes(state: LooseRecord): LooseRecord[] {
+  const store = recordOf(state.nodes)
+  if (!store || typeof store.values !== 'function') return []
+  const nodes: LooseRecord[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(state.order) && typeof store.get === 'function') {
+    for (const key of state.order) {
+      if (typeof key !== 'string' || seen.has(key)) continue
+      seen.add(key)
+      const node = recordOf((store.get as (key: string) => unknown).call(store, key))
+      if (node) nodes.push(node)
+    }
+  }
+  if (nodes.length > 0) return nodes
+  const values = (store.values as () => unknown).call(store)
+  if (!Array.isArray(values)) return []
+  for (const value of values) { const node = recordOf(value); if (node) nodes.push(node) }
+  return nodes
+}
+
+function flattenChatNode(node: LooseRecord): LooseRecord[] {
+  const kind = node.kind
+  const data = recordOf(node.data)
+  if (typeof kind !== 'string' || !data) return []
+  const anchorSeq = typeof node.anchorSeq === 'number' ? node.anchorSeq : undefined
+  const withSeq = (value: LooseRecord, nextKind: string): LooseRecord => ({
+    ...value,
+    kind: nextKind,
+    ...(typeof value.seq === 'number' ? {} : anchorSeq === undefined ? {} : { seq: anchorSeq }),
+  })
+  switch (kind) {
+    case 'user':
+    case 'steering':
+    case 'context':
+      return [withSeq(data, kind)]
+    case 'turn-trigger':
+      return [withSeq(data, 'context')]
+    case 'assistant-step': {
+      const final = recordOf(data.finalNode)
+      if (!final) return []
+      return [{
+        ...final,
+        kind: 'assistant',
+        seq: typeof final.seq === 'number' ? final.seq : anchorSeq,
+        ...(Array.isArray(final.blocks) ? {} : Array.isArray(data.blocks) ? { blocks: data.blocks } : {}),
+        ...(typeof data.turn === 'number' ? { turn: data.turn } : {}),
+        ...(typeof data.step === 'number' ? { step: data.step } : {}),
+        ...(data.status === 'interrupted' || final.interrupted === true ? { interrupted: true } : {}),
+      }]
+    }
+    case 'tool-call': {
+      const root = recordOf(data.root)
+      return root?.kind === 'tool-result' ? [{ ...root }] : []
+    }
+    case 'command':
+      return [withSeq(data, 'command')]
+    case 'manual-compaction': {
+      const command = recordOf(data.command)
+      const compaction = recordOf(data.compaction)
+      return [
+        ...(command ? [withSeq(command, 'command')] : []),
+        ...(compaction?.kind === 'compaction' ? [{ ...compaction }] : []),
+      ]
+    }
+    case 'compaction':
+      return data.kind === 'compaction' ? [{ ...data }] : []
+    case 'model-retry': {
+      const current = recordOf(data.current) ?? data
+      return [withSeq(current, 'model-retry')]
+    }
+    case 'turn-error':
+      return [withSeq(data, 'turn-error')]
+    case 'turn-max-tokens':
+      return [withSeq(data, 'turn-max-tokens')]
+    default:
+      return []
+  }
+}
+
+function adaptChatSnapshot(state: LooseRecord): ConversationSnapshot {
+  const nodes: LooseRecord[] = []
+  let partial: LooseRecord | undefined
+  const runningCalls: LooseRecord[] = []
+  for (const node of modernChatNodes(state)) {
+    const data = recordOf(node.data)
+    if (node.kind === 'assistant-step' && data?.status === 'running') {
+      partial = {
+        ...(Array.isArray(data.blocks) ? { blocks: data.blocks } : {}),
+        ...(typeof data.turn === 'number' ? { turn: data.turn } : {}),
+        ...(typeof data.step === 'number' ? { step: data.step } : {}),
+      }
+      continue
+    }
+    if (node.kind === 'tool-call' && data) {
+      const root = recordOf(data.root)
+      if (root && root.kind !== 'tool-result') {
+        runningCalls.push({ ...root, ...(typeof root.argsRaw === 'string' ? {} : { argsRaw: '' }) })
+        continue
+      }
+    }
+    nodes.push(...flattenChatNode(node))
+  }
+  return {
+    sessionId: typeof state.sessionId === 'string' ? state.sessionId : '',
+    running: false,
+    nodes,
+    ...(partial ? { partial } : {}),
+    runningCalls,
+  }
+}
+
+const adaptedChatSnapshots = new WeakMap<object, ConversationSnapshot>()
+const EMPTY_CHAT_NODES: readonly unknown[] = []
+
+/** Read the legacy transcript slice from either the 0.3 `legacy` field or the
+ * 0.4 keyed ChatSnapshot. The adapter identity is stable per host snapshot. */
+export function legacyChatOf(state: unknown): ConversationSnapshot | null {
+  const object = recordOf(state)
+  if (!object) return null
+  if ('legacy' in object) {
+    const legacy = recordOf(object.legacy)
+    return legacy ? legacy as ConversationSnapshot : null
+  }
+  const store = recordOf(object.nodes)
+  if (!store || typeof store.values !== 'function') return null
+  let adapted = adaptedChatSnapshots.get(object)
+  if (adapted === undefined) {
+    adapted = adaptChatSnapshot(object)
+    adaptedChatSnapshots.set(object, adapted)
+  }
+  return adapted
+}
+
+export function chatNodesOf(state: unknown): readonly unknown[] {
+  return legacyChatOf(state)?.nodes ?? EMPTY_CHAT_NODES
+}
+
 export function chatSourceOf(ctx: Context, binding: SessionBinding | undefined): ChatSource | undefined {
   const session = binding?.session
   if (session === undefined) return undefined
@@ -202,7 +347,7 @@ export function chatSourceOf(ctx: Context, binding: SessionBinding | undefined):
     if (typeof target?.getSnapshot === 'function' && typeof target.subscribe === 'function') {
       return {
         subscribe: fn => target.subscribe(fn),
-        getLegacy: () => (target.getSnapshot() as { legacy?: ConversationSnapshot } | undefined)?.legacy ?? null,
+        getLegacy: () => legacyChatOf(target.getSnapshot()),
         getCompletedReplySeqs: () => {
           const state = target.getSnapshot() as ChatReplySnapshot | undefined
           return state ? completedReplySeqsOf(state) : []

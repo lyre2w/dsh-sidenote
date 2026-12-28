@@ -2,13 +2,13 @@
  * New composers send context with the native message in one queue/steer admission.
  * Keep the trust fence and old source identity for those clients and history. */
 import type { IncomingHttpHeaders } from 'node:http'
-import { createUserMessage } from '@deepseek-ai/dsh-llm/message'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { isTrustedApiRequest } from './trust-fence.ts'
 import { contextProjection } from './contextProjection.ts'
 
 export { Config } from './settings.ts'
 
-declare module '@deepseek-ai/dsh-llm/message' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'dsh-sidenote': {
       readonly kind: 'dsh-sidenote'

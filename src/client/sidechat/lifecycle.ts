@@ -262,7 +262,10 @@ export function ensurePanelOpen(store: unknown): void {
  * 旧宿主无此 API 时 no-op。
  */
 export function unarchiveSideSession(ctx: Context, sessionId: string | undefined): void {
-  if (sessionId === undefined || sidechatOf(ctx)) return
+  // This fork replaces the official SideChat UI, so no native surface restores
+  // archived children for us. The caller gates this call on actual visibility;
+  // hiding/background tabs must not resurrect an archived side chat.
+  if (sessionId === undefined) return
   const unarchive = ctx.workspaces.unarchiveSession
   if (typeof unarchive !== 'function') return
   void unarchive.call(ctx.workspaces, sessionId).catch(() => {

@@ -37,7 +37,7 @@ dsh plugin --profile web add dsh-sidenote
 
 Open DSH Web and click **Side** in the session header, or select a passage in a reply. You can also open a side chat with `/side` and switch focus between main and side inputs with `Alt+S`.
 
-Install on **DSH 0.3.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. Full Web validation targets 0.3.0-rc.1. Version 0.3.0-alpha.1 passed basic checks. Pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
+Install on **DSH 0.4.x**, including alpha, beta, RC and stable builds. Requires Node.js `^24.22.3 || >=26.13.1`. This fork passed a real-host Web smoke on DSH 0.4.0-rc.1 under Windows (see [FORK-NOTES.md](FORK-NOTES.md)). On DSH 0.3.x pin upstream `dsh-sidenote@0.8.13` or this fork's `v0.8.13-lyre.1`; pin `dsh-sidenote@0.8.12` on 0.2.2 and `0.8.2` on 0.2.1. See the [compatibility policy](docs/compatibility_EN.md).
 
 ## One task. Room to explore.
 

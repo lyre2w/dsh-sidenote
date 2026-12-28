@@ -38,7 +38,7 @@ const CLIENT_EXTERNALS = [
   'react-dom',
   'react-dom/client',
   'cordis',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
 ]
 
 /** Virtual-id wrapper keeping module CSS away from tsdown's own css pipeline. */
@@ -179,7 +179,7 @@ function hostBundle(): UserConfig {
     format: ['esm'],
     platform: 'node',
     target: 'es2024',
-    external: [/^@deepseek-ai\/dsh-client-ui-sidechat(?:\/|$)/],
+    external: [/^@deepseek-ai\/dsh-client-ui-sidechat(?:\/|$)/, '@deepseek-ai/dsh-llm'],
     fixedExtension: false,
     dts: false,
     clean: false,

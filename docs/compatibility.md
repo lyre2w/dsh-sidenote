@@ -2,18 +2,19 @@
 
 [English](compatibility_EN.md) · 中文
 
-主线按宿主次版本开放安装，当前范围为 `>=0.3.0-0 <0.4.0-0`。DSH 安装器和巡检都包含预发布版本。
+当前分支按宿主次版本开放安装，范围为 `>=0.4.0-0 <0.5.0-0`。DSH 安装器和巡检都包含预发布版本。
 
 | 允许安装 | 完整 Web 验收 | 基础验证 |
 |---|---|---|
-| 0.3.x | 0.3.0-rc.1 | 0.3.0-alpha.1 |
+| 0.4.x | 0.4.0-rc.1（本 fork 冒烟） | 0.4.0-rc.1（本 fork 冒烟） |
 
-基础检查覆盖真实安装、分叉、问答回流和跨浏览器找回。Desktop 在官方 macOS arm64 0.3.0-rc.1 上验证原生流程和独立状态服务。未覆盖 Windows、Linux 及社区构建。
+本 fork 在 Windows 的 DSH 0.4.0-rc.1 真实 Web 宿主上完成安装、侧聊、批注/回流、逐条回应、重启恢复和可见标签 unarchive 冒烟，详细结果见 [FORK-NOTES.md](../FORK-NOTES.md)。macOS Desktop、Linux 及社区构建未在 0.4 上验证；上游 0.3.0-rc.1 的 Desktop/基础验收记录保留在上游历史版本中。
 
-DSH 0.3 需要 Node.js `^24.22.3 || >=26.13.1`。0.2.3-alpha.4 未获准入，请升级到 0.3.x 或使用下表中的旧版组合。
+DSH 0.4 需要 Node.js `^24.22.3 || >=26.13.1`。0.2.3-alpha.4 和 0.3.x 未获本分支准入，请升级到 0.4.x 或使用下表中的旧版组合。
 
 | 窗口外宿主 | 停留方式 |
 |---|---|
+| DSH 0.3.x | 固定上游 dsh-sidenote 0.8.13，或本 fork 的 v0.8.13-lyre.1 |
 | DSH 0.2.2（rc.1 起） | 固定 dsh-sidenote 0.8.12 |
 | DSH 0.2.1（rc.2 起） | 固定 dsh-sidenote 0.8.2 |
 | DSH 0.2.0-rc.2 | 固定 dsh-sidenote 0.7.6 |
@@ -31,8 +32,8 @@ DSH 0.3 需要 Node.js `^24.22.3 || >=26.13.1`。0.2.3-alpha.4 未获准入，�
 
 ```bash
 pnpm build && pnpm pack
-DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount
-DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.3.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh" pnpm test:mount --smoke
+DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount
+DSH_E2E_SIDECHAT_ORDER=last DSH_EXPECTED_VERSION=0.4.0-rc.1 DSH_CMD="npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh" pnpm test:mount --smoke
 ```
 
 测试通过 CLI 在隔离环境安装、卸载和重装。默认先装官方侧聊，`last` 反转安装顺序。可设置 `DSH_E2E_BROWSER_CHANNEL=msedge`。
@@ -67,7 +68,7 @@ dsh plugin --profile web add --save-exact dsh-sidenote@0.8.12
 
 接入集中在 `src/client/host/`；窗口内宿主共有的原生 chat View 和 keyed message 注册条目的装饰保留宿主原渲染器。继承历史筛选、注释锚点、主线快照及会话列表隐藏使用经过固定矩阵验证的运行时槽位边界，并非宿主承诺的长期稳定隐藏 API。无法识别时保留宿主原界面，不能猜测消息来源或投递目标。
 
-多个侧聊复用原生标签的独立内容与挂载保留能力，切换标签不等于关闭，各自的子会话、草稿、继承边界和回流来源独立；已打开的原会话只聚焦，不重复分叉。侧聊保持隐藏，身份按浏览器及 DSH 地址保存，独立于 Tab 和可搜索的关闭历史（包括手动移除的恢复记录）；不归档运行中的新版会话。保存会生成完整已完成历史的可见副本，正在运行、提交、有待发队列或未发送的草稿、附件、注释时禁止保存；先发送或清除未发送内容，避免副本没有草稿却关闭源侧聊。通用设置不提供侧聊显示开关，旧版保存的显示偏好不再生效；不会恢复删除的会话，也不会自动取消旧版本的归档。
+多个侧聊复用原生标签的独立内容与挂载保留能力，切换标签不等于关闭，各自的子会话、草稿、继承边界和回流来源独立；已打开的原会话只聚焦，不重复分叉。侧聊保持隐藏，身份按浏览器及 DSH 地址保存，独立于 Tab 和可搜索的关闭历史（包括手动移除的恢复记录）；不归档运行中的新版会话。保存会生成完整已完成历史的可见副本，正在运行、提交、有待发队列或未发送的草稿、附件、注释时禁止保存；先发送或清除未发送内容，避免副本没有草稿却关闭源侧聊。通用设置不提供侧聊显示开关，旧版保存的显示偏好不再生效；不会恢复删除的会话。用户在可见标签上打开侧聊时，本 fork 会幂等取消该子会话的归档并恢复显示；隐藏或后台标签不会触发该动作。
 
 ## 接入诊断
 

@@ -1,130 +1,104 @@
-# dsh-sidenote 0.8.13-lyre.1 — 本地 fork 说明
+# dsh-sidenote 0.8.13-lyre.2 — 本地 fork 说明
 
 > 基线：上游 `dsh-sidenote` **v0.8.13**（tag `v0.8.13` = `6a99d9a`；npm 0.8.13，2026-12-14 发布；作者 gyixuan；MIT；<https://github.com/g-yixuan/dsh-sidenote>）。
-> 本 fork：<https://github.com/lyre2w/dsh-sidenote>，工作分支 `local/v0.8.13-lyre.1`。
-> 更新：2026-12-17。
+> 本 fork：<https://github.com/lyre2w/dsh-sidenote>，当前分支 `local/v0.8.13-lyre.2`。
+> 更新：2026-12-28。
 
-这是一个**非官方本地 fork**：只保留本机使用偏好与侧栏冲突修复，其余功能跟随上游。MIT 许可与原作者归属保留。
-fork 基于 tag `v0.8.13`，**不含**上游 `main` 在 0.8.13 之后的提交 `ed0cfce`（它只适配 DSH NEXT 2.0.26-next 内置的 `0.2.3-alpha.4`，对 0.3.0-rc.2 无影响；npm 0.8.13 也不包含它）。
-上游 0.8.9 → 0.8.13 的大改（DSH 0.3 原生侧聊、`@deepseek-ai/dsh-client-ui-sidechat` 等）全部继承，本 fork 不重新实现。
+这是一个**非官方本地 fork**：只保留本机使用偏好、侧栏冲突修复与 DSH 0.4 适配，其余功能跟随上游。MIT 许可与原作者归属保留。fork 基于 tag `v0.8.13`，不含上游 `v0.8.13` 之后的提交。
 
 ## 适配的宿主
 
 | 宿主 | 状态 |
 |---|---|
-| DSH 0.3.0-rc.2（本机，Node v24.22.3） | 本 fork 实测范围见文末「验证」 |
-| DSH 0.3.x 其他版本 | 沿用上游声明；上游完整 Web 验收基线为 `0.3.0-rc.1`，`0.3.0-alpha.1` 通过基础检查 |
-| DSH 0.2.x | 不支持；上游 0.8.13 起仅支持 0.3.x（0.2.2 请用上游 `0.8.12`） |
+| DSH 0.4.0-rc.1（本机，Windows，Web 宿主） | 本 fork 已完成打包安装与真实 UI 冒烟，见文末「验证」 |
+| DSH 0.4.x 其他版本 | 沿用声明范围，未逐一验证 |
+| DSH 0.3.x | 不在 `lyre.2` 安装窗口；请固定上游 `dsh-sidenote@0.8.13` 或本 fork 的 `v0.8.13-lyre.1` |
+| DSH 0.2.x | 不支持（上游 0.8.12 及更早版本支持） |
 
-`engines.dsh` 与 `dsh.engines.dsh` 保持上游范围 `>=0.3.0-0 <0.4.0-0`，未再放宽；`dshSupport.verified` 保持上游 `["0.3.0-rc.1"]`（本机只做冒烟，不冒充完整验收证据）。
+`engines.dsh`、`dsh.engines.dsh` 与 UI primitives peer 均为 `>=0.4.0-0 <0.5.0-0`；`dshSupport` 为 `series: "0.4"`、`verified: ["0.4.0-rc.1"]`。
 
-## 与上游 0.8.13 的差异
+## 0.8.13-lyre.1 → 0.8.13-lyre.2 适配内容
 
-### 1) 「逐条回应」批注开关（移植自本机 0.8.9-lyre.1，落入 TS 源）
+1. **元数据与依赖**
+   - `version` → `0.8.13-lyre.2`。
+   - `engines.dsh` 与 `dsh.engines.dsh` → `>=0.4.0-0 <0.5.0-0`；`dshSupport.series` → `"0.4"`，`verified` → `["0.4.0-rc.1"]`。
+   - `@deepseek-ai/dsh-client-ui-sidechat` → `0.4.0-rc.1`；`peerDependencies.@deepseek-ai/dsh-client-ui-primitives` → `>=0.4.0-0 <0.5.0-0`。
+   - devDependencies 对齐 0.4.0-rc.1（cordis `~4.3.0`、schemastery `~3.21.0`、primitives / llm / tools / api-remotes 等），并补齐运行时测试依赖。
+2. **0.4 模块入口与类型**
+   - 运行时从 `@deepseek-ai/dsh-llm` 导入 `createUserMessage`；模块增强改到 `@deepseek-ai/dsh-llm/types` 的 `MessageSourceMap`。
+   - `dsh-client-ui-primitives` 的值导入改到 `/client`（0.4 根入口仅导出 `apply()`）；tsdown 客户端 external 同步改为 `/client`。
+   - host bundle 将 `@deepseek-ai/dsh-llm` 设为 external，避免把宿主运行时打进插件并引入未解析的 `@deepseek-ai/dsh-error`。
+3. **0.4 ChatSnapshot 适配**
+   - DSH 0.4 移除 `ChatSnapshot.legacy`，Chat 节点改由 `order` + `nodes.values()` 暴露，节点 payload 位于 `node.data`。
+   - `src/client/host/chat.ts` 新增 ChatSnapshot 到旧投影的缓存适配器：按 `order` 展平 user / steering / context / assistant-step / tool-call / command / manual-compaction / compaction / model-retry / turn-error / turn-max-tokens，并合成 `partial` 与 `runningCalls`；旧 `legacy` 宿主路径保留兼容。
+   - `NativeUserContext.tsx` 的注入回流前缀改用统一节点读取；`NativeConversation.tsx` 的逐条回流动作改用 `legacyChatOf`；`completedReplySeqsOf` 直接读取 0.4 timeline/assistant-step。
+   - `SavedConversation` / `HistoryView` / 主线上下文继续消费稳定的一份 legacy 投影，避免 `useSyncExternalStore` 快照身份抖动。
+4. **可见标签 unarchive**
+   - fork 接管了官方 sidechat UI，0.4 原生路径不再有官方面板替侧聊取消归档。`unarchiveSideSession` 去掉 `sidechatOf(ctx)` 早退，仍由 `SideChatPanel` 仅在 `visible === true` 时调用：隐藏/后台标签不触发，切到可见标签幂等取消归档并恢复显示。
+5. **测试与构建**
+   - `tests/support/primitives-client.tsx` 为 Vitest 提供 primitives React 替身；`tests/setup.ts` 固定 `navigator.language` 为 `en-US`，避免本机中文 locale 造成英文断言误报。
+   - `tests/compatibility-window.spec.ts` 更新为 0.4 窗口；读取 CI YAML 前统一 CRLF；`tests/icons.spec.ts` 改为核对 0.4 primitives 的图标声明。
+   - `scripts/check-arch.mjs` 修复 Windows 路径问题（`fileURLToPath` + 反斜杠归一化），可本机直接运行。
+   - `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude`、`scripts/e2e-desktop.sh`、`scripts/desktop-hosts.mjs` 与双语文档中的宿主版本引用同步到 0.4。
 
-- `src/client/annotations/perItem.ts`（新增）：偏好与一次性状态；localStorage key `dsh-sidenote:per-item:v1`（`'1'` 开，缺省/非法/Storage 不可用均按关）。
-- `src/client/annotations/format.ts`：`buildProtocolBlock(items, reflows, { perItem })`；仅当**聊天批注**（不含文档引用、回流）≥ 2 条且请求逐条时，在 `<guidance>` 末尾追加 `perItemHint`；协议仍为 `sidenote-context version="4"`，未请求或 ≤1 条时输出与上游逐字节一致。
-- `src/client/annotations/send.ts`：提交时把「一次性覆盖 || 持久偏好」传入；发送尝试结束（成功或失败）后复位一次性标记。
-- `src/client/annotations/chip.tsx`：批注 ≥2 条时在批注 chip 旁显示「逐条回应」开关（`aria-pressed`，开启时显示 `✓`，点击持久化）；`Alt+Enter` 捕获阶段监听只武装下一次发送的一次性覆盖，不 `preventDefault`、不干扰宿主发送。
-- `src/client/locales.ts`：zh/en 新增 `perItemToggle`、`perItemToggleTitle`、`perItemHint`。
-- `tests/per-item.spec.tsx`（新增）：纯函数、偏好/一次性状态、ContextChips 组件、真实 `submitControlledInput` 路径。
-- 与 0.8.9-lyre.1 的差异：旧版只改了构建产物 `lib/client.js`，版本升级就会丢；本 fork 改在 `src/`，`pnpm build` 可复现。
+## 延续自 lyre.1 的本地差异
 
-### 2) 会话列表过滤改为可配置、默认关闭（本机侧栏冲突修复）
+### 1) 「逐条回应」批注开关
 
-- `src/settings.ts`：宿主 Config 新增 `hideSideSessions: z.boolean().default(false).volatile()`。
-- `src/client/preferences.ts`、`src/client/settings.tsx`：偏好读取与「在会话列表过滤侧聊」开关（默认关；修改后需刷新页面生效）。
-- `src/client/sidechat/visibility.tsx`：
-  - 等待宿主配置加载（`loading` 结束）后一次性决定；`unavailable` 视为关闭。
-  - **关闭（默认）**：绝不调用 `registerSessionListFilter`，不替换 `sidebar.workspaces` 插槽、不注册空 wake 组件；不迁移 metaStore/recentClosed 里的旧 childId；并清除旧版本留在浏览器里的 `dsh-sidenote:side-sessions:v1` 隐藏名单。
-  - **开启**：保持上游 0.8.13 的 legacy/native 逻辑（legacy 迁移并隐藏；native 仅在本地已有隐藏名单时注册过滤器）。
-- `src/client/host/sessionVisibility.ts`：增加 `enabled` 开关；关闭时 `hide()`/`begin()` 为 no-op、不写 localStorage（`sidechat/lifecycle.ts` 与 `sidechat/cache.ts` 的既有调用同样被拦住，无需改这两处）；新增 `clear()` 与 `clearSessionVisibility()`。
-- `tests/session-visibility.spec.tsx`、`tests/native-quote-preferences.spec.tsx`：更新默认关闭语义并补充默认关闭/异步偏好/旧键清理/开启后上游行为等用例。
-- **这是与 0.8.9-lyre.1 行为差异最大的一项**：旧版直接让 `registerSessionListFilter` 第一行 `return`，侧聊因此出现在左侧会话列表；在 0.8.13 的 DSH 0.3 原生侧聊下，侧聊由**宿主官方侧聊服务**按 `origin: 'side'` 排除在左侧会话列表之外，并显示在来源会话面板的「侧边对话」分区里，保存为正式会话后才进入常规列表。本 fork 默认不改写宿主这一行为（插件也无法用旧的插槽过滤把它“显示回来”）；开关只控制插件旧版的本地过滤与旧隐藏名单。若你要的是“侧聊在左侧列表可见”，本 fork 不提供该行为。
+- `src/client/annotations/perItem.ts`：持久偏好存 `localStorage['dsh-sidenote:per-item:v1']`（`'1'` 开，缺省/非法/不可用按关）；`Alt+Enter` 仅武装下一次发送尝试，发送结束（成功或失败）后复位，不写持久偏好。
+- `src/client/annotations/format.ts`：仅当**聊天批注**（不含文档引用、回流）≥ 2 条且请求逐条时，在 `<guidance>` 末尾追加逐条提示；其他情况与上游一致。
+- `src/client/annotations/chip.tsx`：≥ 2 条聊天批注时显示「逐条回应」开关（`aria-pressed`），点击持久化；`Alt+Enter` 监听捕获阶段只记录一次性覆盖，不拦截宿主事件。
+- `src/client/annotations/send.ts`：提交时传入「一次性覆盖 || 持久偏好」，并在 `finally` 复位一次性状态。
 
-### 3) 批量 unarchive 守卫（legacy 路径补强）
+### 2) 会话列表过滤默认关闭
 
-- `src/client/sidechat/SideChatPanel.tsx`：把 `unarchiveSideSession` 从 retain effect 拆出为独立 effect，只有 `visible === true && childId !== undefined` 才调用。
-- 原生路径 0.8.13 上游已在 `unarchiveSideSession` 中 `if (sidechatOf(ctx)) return`；本次保留该早退。legacy 路径下，后台恢复的历史 Tab 不再批量解归档，用户切到该 Tab（`visible` 变 true）时才自愈解归档。
-- `tests/sidechat-unarchive.spec.tsx`（新增）：组件级验证不可见不调用、可见才调用。
+- `src/settings.ts` 新增 `hideSideSessions`，默认 `false`；`src/client/preferences.ts`、`src/client/settings.tsx` 提供开关。
+- 默认关闭时不注册列表过滤器、不替换 `sidebar.workspaces`、不写旧隐藏名单，并清理旧浏览器键。
+- 开启后保留上游 legacy/native 过滤逻辑；原生 DSH 0.4 的侧聊仍由宿主按 `origin: side` 隐藏，保存副本才进入常规列表。
 
-### 4) `sessionStatus` 崩溃补丁 —— 不携带
+### 3) 可见标签 unarchive
 
-0.8.9-lyre.1 的 `sessionStatusSource` 补丁（先 `ctx.get("uiSession.sessionStatus")`、再回退旧属性）已被上游 0.8.11（#117）用 `registerSessionStatusSource` + 动态 `ctx.inject` + `WeakMap` 生命周期替代，0.8.13 直接使用上游实现。本 fork 采用上游，不保留旧补丁。
+- `SideChatPanel` 把 `unarchiveSideSession` 从 retain effect 拆为独立可见性 effect；`tests/sidechat-unarchive.spec.tsx` 覆盖不可见不调用、可见调用，以及原生 sidechat service 已绑定时同样生效。
+- 真实 UI 冒烟中归档侧聊后折叠右栏不触发 unarchive；重新展开右栏、标签可见时发出一次 `workspace/unarchiveSession`，归档集合清除且面板内容恢复可见。
 
-### 5) 元数据
+### 4) 元数据
 
-- `version` → `0.8.13-lyre.1`（预发布标签；仅本地 tarball 安装用，未发 npm）。
-- `files` 增加 `FORK-NOTES.md`（本文件）。
-- 其余 `engines`、`dshSupport`、依赖与上游 0.8.13 一致。
-
-## 与 0.8.9-lyre.1 的逐项核对（含旧 FORK-NOTES 漏项）
-
-| 0.8.9-lyre.1 本地差异 | 本 fork 处理 | 依据/位置 |
-|---|---|---|
-| 1. sessionStatus 崩溃补丁 | 丢弃，采用上游 | 上游 0.8.11 `registerSessionStatusSource`（`src/client/host/chat.ts`） |
-| 2. 批量 unarchive（visible-only 守卫） | 移植到 legacy 路径；native 保留上游早退 | `SideChatPanel.tsx`、`lifecycle.ts` |
-| 3. 关闭侧聊列表过滤 | 改为 Config 开关，默认关闭；关闭时清旧隐藏键、不注册插槽过滤器 | `settings.ts`、`visibility.tsx`、`sessionVisibility.ts` |
-| 4. 「逐条回应」批注开关 | 完整移植到 TS 源（旧 FORK-NOTES 漏记了这一组） | `annotations/perItem.ts`、`format.ts`、`send.ts`、`chip.tsx`、`locales.ts` |
-| 5. 元数据（version / engines / verified） | 版本改为 `0.8.13-lyre.1`；engines 沿用上游 0.3.x 范围，不再放宽到 0.2.x；verified 不追加未经完整验收的版本 | `package.json` |
+- 本 fork 仅本地打包安装，未发布 npm；`files` 包含 `FORK-NOTES.md`。
 
 ## 构建与安装
 
 ```powershell
-# 在 fork 仓库根目录（建议使用 DSH 自带 Node 24.22.3）
+# 在 fork 仓库根目录（宿主要求 Node ^24.22.3 || >=26.13.1）
 pnpm install
-pnpm run typecheck
-pnpm run build
-pnpm pack          # 产出 dsh-sidenote-0.8.13-lyre.1.tgz
+pnpm typecheck
+pnpm build
+pnpm check:arch
+pnpm pack          # 产出 dsh-sidenote-0.8.13-lyre.2.tgz
 
 # 安装到指定 profile（profile 名按需替换；不要在未备份的日常 profile 上试用）
-dsh plugin --profile <name> add "file:<绝对路径>\dsh-sidenote-0.8.13-lyre.1.tgz"
+dsh plugin --profile <name> add "file:<绝对路径>\dsh-sidenote-0.8.13-lyre.2.tgz"
 ```
 
-安装后需重启宿主或由插件管理器热应用。本机验证结果见下文「验证」。
+安装后需重启宿主或由插件管理器热应用；不兼容更新可用 `pnpm test:compat` 验证拒绝与回滚。
 
-## 验证
+## 验证（2026-12-28，Windows，DSH CLI 0.4.0-rc.1）
 
-以下是本 fork 在 Windows（Node v24.22.3）上的实际结果；未执行的项如实标注。
+- `pnpm check:arch`：通过（2 条非阻断预算警告：`src/client/locales.ts`、`tests/e2e/annotations.e2e.ts`）。
+- `pnpm typecheck`：通过。
+- `pnpm build`：通过；`lib/index.js` 43.96 KB（external：sidechat / dsh-llm），`lib/client.js` 472.19 KB（require primitives `/client`）。
+- 单测：排除 `tests/e2e-cleanup.spec.ts` 后 49 files / 628 tests 全部通过。完整 `pnpm test` 仅该文件 3 个依赖 bash 时序的用例在 Windows Git Bash 下 5000ms 超时，其余 628 通过；属于本机环境依赖，不是本轮改动引入。
+- 真实 0.4.0-rc.1 宿主（隔离 scratch `DSH_HOME`、官方 `dsh plugin --profile web add` 安装 `@deepseek-ai/dsh-client-ui-sidechat@0.4.0-rc.1` 与本 tgz；Edge headless Playwright；controlled-model fixture）：
+  - `onboarding.e2e.ts` + `mount-direct.e2e.ts` + `core.e2e.ts`：12 passed（真实 fork、继承历史、主/侧输入框、侧聊发送隔离、多轮上下文与回流）。
+  - `annotations.e2e.ts`：14 passed、1 skipped（真实账号 Flash 用例跳过；覆盖批注编辑/持久化/发送、图片、发送气泡 chip、编号重置）。
+  - `reply-defaults.e2e.ts`：1 passed、1 skipped（跨真实宿主重启保留默认选项）。
+  - `side-selection.e2e.ts`：4 passed；`multiple.e2e.ts`：3 passed、1 skipped；`recovery.e2e.ts`：3 passed、1 skipped；`visibility.e2e.ts`：2 passed。
+  - fork 专项真实 UI 冒烟（临时脚本，未入库；证据在 `test-results/lyre-*.{png,json}`）：逐条回应开关持久化/重载后保持/关闭后写入 `'0'`；`Alt+Enter` 不提前发送、仅下一次发送带逐条提示且不写 localStorage；归档侧聊折叠右栏不 unarchive、展开可见后发出一次 `unarchiveSession` 并恢复显示。3 passed。
+- runtime inventory：`dsh-sidenote` 为 `0.8.13-lyre.2`、来源 `active-client-bundle`、client 摘要与仓库构建 `lib/client.js` 一致；没有额外的官方 sidechat active client bundle。
 
-- `pnpm run typecheck`：通过。
-- `pnpm run build` + `pnpm pack`：通过；构建产物含 `perItemHint`（3 处）、`dsh-sidenote:per-item:v1`、`hideSideSessions` 等标记，`tests/bundle-integrity.spec.ts` 通过。
-- 单元测试（`vitest run`）：
-  - 新增/修改的定向用例全部通过：`tests/per-item.spec.tsx`（17）、`tests/session-visibility.spec.tsx`、`tests/native-quote-preferences.spec.tsx`、`tests/sidechat-unarchive.spec.tsx` 及 `context-protocol` / `annotation-submission` / `send-interceptor` 等回归。
-  - 全量单测在本机用临时 locale 补丁（Windows Node `navigator.language` 为 `zh-CN`，上游用例默认断言英文文案）并排除需要 bash 的两个用例后：48 个测试文件、564 个用例全部通过。`tests/compatibility-window.spec.ts`（需要 bash）与 `tests/e2e-cleanup.spec.ts`（需要 bash）在本机未运行，属于上游测试的环境依赖，不是本次改动引入。
-- 架构门：`node scripts/check-arch.mjs` 在上游原脚本中存在 Windows 路径 bug（`new URL('..').pathname` 产生 `E:\E:\...`；`relative()` 反斜杠导致 host 文件误报），本机用临时修正路径的副本运行，结果「架构硬门通过（2 条既有预算警告：locales.ts、tests/e2e/annotations.e2e.ts，非阻断）」。
-- 宿主冒烟（DSH 0.3.0-rc.2，独立 scratch `DSH_HOME`）：上游 `onboarding` + `mount-direct` 10 个用例通过；`annotations` + `visibility` 16 个通过、1 个需真实账号模型的用例跳过；fork 专项用例（设置默认关闭 + 逐条回应写入真实宿主消息）通过。详见文末「宿主冒烟记录」。
+### 未覆盖/已知限制
 
-### 本机验证中未覆盖/已知风险
-
-- 未在真实 desktop profile（含 better-sidebar 0.35.1 与 QA 工作台等其它侧栏插件）上直接替换安装；本 fork 通过「默认不注册列表过滤器」避免该冲突向量，但真实组合仍建议按上面的「安装」在备份后验证。
-- `hideSideSessions` 是启动时一次性决定，修改开关后须刷新页面；这是设置文案里明示的行为。
-- 逐条回应开关是模块级一次性状态（沿用 0.8.9 补丁），主/侧聊同时存在时由先读到的一次发送消费；持久偏好本身是全局 localStorage key。
-- 0.8.13 上游依赖 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.1`，而本机宿主是 0.3.0-rc.2；兼容性以宿主冒烟结果为准。
-
-## 上游跟进
-
-```powershell
-git fetch upstream --tags
-git switch local/v0.8.13-lyre.1
-git rebase v<新版本tag>            # 或 merge，按当次上游改动选择
-pnpm install
-pnpm run typecheck && pnpm run build && pnpm test
-```
-
-维护原则：本 fork 只保留「逐条回应」与「列表过滤默认关闭 / unarchive 守卫」两类补丁；其余功能与上游 rebase。上游若自己实现了逐条回应或可配置列表过滤，应优先采用上游并删除本 fork 对应补丁，同时更新本文件。
-
-## 许可
-
-MIT，原作者 gyixuan。本 fork 的修改同样以 MIT 发布；保留 `LICENSE` 与原作者信息。
-
-## 宿主冒烟记录
-
-2026-12-17，Windows，DSH CLI `0.3.0-rc.2`，Node `v24.22.3`。
-
-- 环境：独立 scratch `DSH_HOME`（不触碰本机 desktop profile）；`web` profile 由模板创建，用 `dsh plugin --profile web add` 安装 `@deepseek-ai/dsh-client-ui-sidechat@0.3.0-rc.2` 与本 fork tarball；使用上游 e2e 的 controlled-model / retained-compaction / runtime-inventory fixture；用 `scripts/seed-session.mjs` 造真实完成轮会话；`dsh web --port 0 --no-open`，Playwright 1.62.1 以本机 Edge（channel=msedge）无头运行。
-- `onboarding.e2e.ts` + `mount-direct.e2e.ts`：10 passed（27.8s）。覆盖宿主加载、真实 fork、侧聊历史/输入框、主侧输入框兼容。
-- `annotations.e2e.ts` + `visibility.e2e.ts`：16 passed、1 skipped（1.7m；跳过的是需要账号 Flash 的真实模型用例）。visibility 用例确认：默认关闭插件列表过滤时，DSH 0.3 原生侧聊仍不出现在左侧会话列表，保存为正式会话后才出现。
-- fork 专项用例（临时编写、未入库）：设置页「在会话列表过滤侧聊」开关默认 `aria-checked=false`；≥2 条批注出现「逐条回应」开关且默认关，点击后写入 `dsh-sidenote:per-item:v1=1`；发送后宿主会话日志中的用户消息含 `<sidenote-context version="4">` 与 `本消息含 2 条批注` 逐条 hint。1 passed（7.8s）。
-- runtime inventory：`dsh-sidenote` 版本 `0.8.13-lyre.1`，来源 `active-client-bundle`；`@deepseek-ai/dsh-client-ui-sidechat` 未作为独立 active bundle 出现（已被本插件接管），无重复侧聊 UI。
-- 未覆盖：真实 desktop profile（better-sidebar 0.35.1 + QA 工作台等其它侧栏插件）；其他 0.3.x 宿主；上游完整 e2e 套件全量回归。
+- 真实模型 lane（官方 Flash / 账号模型）与对应跳过用例未运行；默认使用 controlled-model fixture 验证协议与 UI。
+- 未重启本机正在运行的 desktop 宿主；desktop profile 仅更新磁盘配置并用 CLI 核验，生效需用户下次重启桌面端。
+- 未运行 macOS Desktop E2E（脚本要求 macOS arm64），未验证 Linux、Windows 桌面打包端或 0.4.x 其它版本。
+- 未运行上游全部 30 个 E2E 文件；本轮运行上述核心与 fork 专项用例。
+- fork 接管官方 sidechat UI；上游 0.4 官方侧边对话面板中的归档/恢复菜单不在此 fork 中提供，恢复依赖宿主归档状态与可见标签自愈。

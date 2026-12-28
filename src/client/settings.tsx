@@ -1,5 +1,5 @@
 import { useId, useSyncExternalStore } from 'react'
-import { Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from './host/contracts.ts'
 import { IconListPenOutline16 } from './host/icons.ts'
 import { useLocaleTick } from './locale-tick.ts'

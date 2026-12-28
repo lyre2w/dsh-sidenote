@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import semver from 'semver'
 
 const range = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).engines.dsh
-const baselines = ['0.3.0-rc.1']
+const baselines = ['0.4.0-rc.1']
 const versions = new Set(baselines)
 const supported = version => semver.satisfies(version, range, { includePrerelease: true })
 if (baselines.some(version => !supported(version))) throw new Error('Update Desktop baselines when rolling the host support window')
@@ -17,6 +17,6 @@ if (process.argv.includes('--discover')) {
     else console.error(`Desktop ${channel}: ${version} is outside ${range}; explicit admission is required`)
   }
 }
-// 0.3 already uses the dedicated status service in the native journey.
+// 0.4 uses the dedicated status service in the native journey.
 const include = [...versions].sort(semver.compare).map(version => ({ version, scenario: 'dedicated-status' }))
 console.log(JSON.stringify({ include }))

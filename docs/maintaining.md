@@ -20,7 +20,7 @@
 
 每组 CI 保存 `test-results/host-inventory.json`、截图及失败日志。inventory 核对精确 CLI、实际激活的客户端 bundle 版本、宿主依赖版本与本次插件构建摘要；无法读取的组件记为未知，不用 CLI 或 devDependencies 补值。浏览器流程开始前拒绝旧构建，结束后再次核对。手工钉版验收时设置 `DSH_EXPECTED_VERSION`，脚本会拒绝实际版本不符或命令缺失，不自动换测 latest。
 
-PR、主线推送和巡检均在独立目录和配置中运行官方签名的 macOS arm64 Desktop。0.3.0-rc.1 原生流程同时观察宿主提供的独立会话状态服务，验证 /side、首问切换、审批、提问和完成通知。可运行 `pnpm test:desktop`，证据保存在 `test-results/desktop/`。巡检还从 stable 和 nightly 通道发现范围内的新 Desktop 版本。
+PR、主线推送和巡检均在独立目录和配置中运行官方签名的 macOS arm64 Desktop。0.4.0-rc.1 原生流程同时观察宿主提供的独立会话状态服务，验证 /side、首问切换、审批、提问和完成通知。可运行 `pnpm test:desktop`，证据保存在 `test-results/desktop/`。巡检还从 stable 和 nightly 通道发现范围内的新 Desktop 版本。
 
 宿主可选服务可能晚于插件启动，且直接读取同名属性可能受 Cordis 注入门禁限制。需要注册或订阅的服务使用带生命周期的动态注入，并补服务迟到、撤销或重建时的契约回归；涉及窗口、会话切换和输入的改动还应落在真实宿主 journey 上。
 
@@ -36,7 +36,7 @@ PR、主线推送、定时巡检和手动运行按事件与 ref 使用独立并�
 
 交付前在目标浏览器逐项确认：在同一聊天窗口新建并发送批注，原文灰色角标仍在、每个角标可回看对应原文和注解、刷新后回到原文仍可定位；主聊划选发往侧聊时，两边均不补造角标，目标侧聊的注释标签及消息预览保留完整内容。核对目标浏览器保存的批注数量、状态与样例一致，再记录实际地址和构建摘要。Playwright 的临时浏览器验收与这一步分别记录。
 
-支持安装到 **DSH 0.3.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。Web 全量验收基线为 0.3.0-rc.1，0.3.0-alpha.1 通过基础检查。DSH 0.2.2 请固定 `dsh-sidenote@0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](compatibility.md)。
+支持安装到 **DSH 0.4.x**，含 alpha、beta、RC 和正式版。需 Node.js `^24.22.3 || >=26.13.1`。本 fork 在 Windows 的 DSH 0.4.0-rc.1 真实 Web 宿主上完成冒烟验证（见 [FORK-NOTES.md](../FORK-NOTES.md)）。DSH 0.3.x 请固定上游 `dsh-sidenote@0.8.13` 或本 fork 的 `v0.8.13-lyre.1`，0.2.2 固定 `dsh-sidenote@0.8.12`，0.2.1 固定 `0.8.2`。详见[兼容政策](compatibility.md)。
 
 按次版本维护安装范围。新补丁版和预发布版由每日巡检发现，周检覆盖范围内所有已发布版本。新增完整验收记录或跨次版本变更通过 PR 同步三处声明、CI 和双语文档。
 
